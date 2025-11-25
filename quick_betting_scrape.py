@@ -3,7 +3,7 @@ Quick Betting Sites Scraper - Simplified version
 Run this for a quick scrape of betting sites in India
 """
 
-from scrape_betting_india import scrape_betting_india
+from scrape_betting_india import scrape_betting_india, select_cities, INDIAN_CITIES
 
 if __name__ == "__main__":
     print("\n🚀 Quick Betting Sites Scraper for India")
@@ -18,14 +18,19 @@ if __name__ == "__main__":
     print(f"  - Max per city: {MAX_PER_CITY}")
     print(f"  - Max per query: {MAX_PER_QUERY}")
     print(f"  - Headless mode: {HEADLESS}")
-    print(f"\nThis will scrape betting sites across major Indian cities.")
+    
+    # City selection
+    selected_cities = select_cities(INDIAN_CITIES)
+    
+    print(f"\nSelected {len(selected_cities)} cities to scrape.")
     print("Press Ctrl+C to stop at any time.\n")
     
     # Run the scraper
     scraper = scrape_betting_india(
         max_results_per_city=MAX_PER_CITY,
         max_results_per_query=MAX_PER_QUERY,
-        headless=HEADLESS
+        headless=HEADLESS,
+        cities=selected_cities
     )
     
     if scraper.businesses:

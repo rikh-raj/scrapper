@@ -76,14 +76,67 @@ AMBULANCE_QUERIES = [
 ]
 
 
-def scrape_ambulance_india(max_results_per_city=30, max_results_per_query=15, headless=False):
+def select_cities(available_cities):
     """
-    Scrape ambulance services across all major Indian cities
+    Allow user to select which cities to scrape
+    
+    Args:
+        available_cities: List of available cities
+        
+    Returns:
+        List of selected cities
+    """
+    print("\n" + "=" * 70)
+    print("CITY SELECTION")
+    print("=" * 70)
+    print("\nAvailable cities:")
+    for idx, city in enumerate(available_cities, 1):
+        print(f"  {idx:2d}. {city}")
+    
+    print("\nOptions:")
+    print("  - Enter city numbers separated by commas (e.g., 1,3,5)")
+    print("  - Enter 'all' to select all cities")
+    print("  - Enter 'metro' for metro cities only (1-6)")
+    print("  - Enter range (e.g., '1-10' for first 10 cities)")
+    
+    selection = input("\nYour selection: ").strip().lower()
+    
+    if selection == 'all':
+        return available_cities
+    elif selection == 'metro':
+        return available_cities[:6]  # First 6 are metros
+    elif '-' in selection:
+        # Handle range like "1-10"
+        try:
+            start, end = map(int, selection.split('-'))
+            return available_cities[start-1:end]
+        except:
+            print("Invalid range format. Using all cities.")
+            return available_cities
+    else:
+        # Handle comma-separated numbers
+        try:
+            indices = [int(x.strip()) - 1 for x in selection.split(',')]
+            selected = [available_cities[i] for i in indices if 0 <= i < len(available_cities)]
+            if selected:
+                return selected
+            else:
+                print("No valid cities selected. Using all cities.")
+                return available_cities
+        except:
+            print("Invalid selection. Using all cities.")
+            return available_cities
+
+
+def scrape_ambulance_india(max_results_per_city=30, max_results_per_query=15, headless=False, cities=None):
+    """
+    Scrape ambulance services across selected Indian cities
     
     Args:
         max_results_per_city: Maximum results per city (default: 30)
         max_results_per_query: Maximum results per search query (default: 15)
         headless: Run browser in headless mode (default: False)
+        cities: List of cities to scrape (None = all cities)
     """
     print("=" * 70)
     print("AMBULANCE SERVICES SCRAPER FOR INDIA")
@@ -92,6 +145,9 @@ def scrape_ambulance_india(max_results_per_city=30, max_results_per_query=15, he
     print("   across major Indian cities for healthcare directory purposes.\n")
     print("=" * 70)
     
+    # Use provided cities or all cities
+    cities_to_scrape = cities if cities else INDIAN_CITIES
+    
     # Create scraper instance
     scraper = GoogleMapsScraper(headless=headless, max_retries=3)
     
@@ -99,7 +155,7 @@ def scrape_ambulance_india(max_results_per_city=30, max_results_per_query=15, he
     all_businesses = []
     
     try:
-        for city_idx, city in enumerate(INDIAN_CITIES, 1):
+        for city_idx, city in enumerate(cities_to_scrape, 1):
             print(f"\n{'='*70}")
             print(f"Processing City {city_idx}/{len(INDIAN_CITIES)}: {city}")
             print(f"{'='*70}")
@@ -148,7 +204,7 @@ def scrape_ambulance_india(max_results_per_city=30, max_results_per_query=15, he
             all_businesses.extend(unique_city_businesses)
             
             # Delay between cities
-            if city_idx < len(INDIAN_CITIES):
+            if city_idx < len(cities_to_scrape):
                 print(f"\n  Waiting 5 seconds before next city...")
                 time.sleep(5)
         
@@ -240,8 +296,18 @@ def main():
     headless_input = input("Run in headless mode? (y/n, default: n): ").strip().lower()
     headless = headless_input == 'y'
     
-    print(f"\nThis will scrape {len(INDIAN_CITIES)} cities with {len(AMBULANCE_QUERIES)} queries each.")
-    estimated_minutes = len(INDIAN_CITIES) * len(AMBULANCE_QUERIES) * 30 / 60
+    # City selection
+    print("\n" + "=" * 70)
+    print("CITY SELECTION")
+    print("=" * 70)
+    selected_cities = select_cities(INDIAN_CITIES)
+    
+    print(f"\nSelected {len(selected_cities)} cities:")
+    for city in selected_cities:
+        print(f"  - {city}")
+    
+    print(f"\nThis will scrape {len(selected_cities)} cities with {len(AMBULANCE_QUERIES)} queries each.")
+    estimated_minutes = len(selected_cities) * len(AMBULANCE_QUERIES) * 30 / 60
     print(f"Estimated time: ~{estimated_minutes:.1f} minutes")
     confirm = input("\nContinue? (y/n): ").strip().lower()
     
@@ -253,7 +319,8 @@ def main():
     scraper = scrape_ambulance_india(
         max_results_per_city=max_per_city,
         max_results_per_query=max_per_query,
-        headless=headless
+        headless=headless,
+        cities=selected_cities
     )
     
     if not scraper.businesses:

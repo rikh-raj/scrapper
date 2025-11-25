@@ -63,14 +63,67 @@ BETTING_QUERIES = [
 ]
 
 
-def scrape_betting_india(max_results_per_city=20, max_results_per_query=10, headless=False):
+def select_cities(available_cities):
     """
-    Scrape betting sites across all major Indian cities
+    Allow user to select which cities to scrape
+    
+    Args:
+        available_cities: List of available cities
+        
+    Returns:
+        List of selected cities
+    """
+    print("\n" + "=" * 70)
+    print("CITY SELECTION")
+    print("=" * 70)
+    print("\nAvailable cities:")
+    for idx, city in enumerate(available_cities, 1):
+        print(f"  {idx:2d}. {city}")
+    
+    print("\nOptions:")
+    print("  - Enter city numbers separated by commas (e.g., 1,3,5)")
+    print("  - Enter 'all' to select all cities")
+    print("  - Enter 'metro' for metro cities only (1-6)")
+    print("  - Enter range (e.g., '1-10' for first 10 cities)")
+    
+    selection = input("\nYour selection: ").strip().lower()
+    
+    if selection == 'all':
+        return available_cities
+    elif selection == 'metro':
+        return available_cities[:6]  # First 6 are metros
+    elif '-' in selection:
+        # Handle range like "1-10"
+        try:
+            start, end = map(int, selection.split('-'))
+            return available_cities[start-1:end]
+        except:
+            print("Invalid range format. Using all cities.")
+            return available_cities
+    else:
+        # Handle comma-separated numbers
+        try:
+            indices = [int(x.strip()) - 1 for x in selection.split(',')]
+            selected = [available_cities[i] for i in indices if 0 <= i < len(available_cities)]
+            if selected:
+                return selected
+            else:
+                print("No valid cities selected. Using all cities.")
+                return available_cities
+        except:
+            print("Invalid selection. Using all cities.")
+            return available_cities
+
+
+def scrape_betting_india(max_results_per_city=20, max_results_per_query=10, headless=False, cities=None):
+    """
+    Scrape betting sites across selected Indian cities
     
     Args:
         max_results_per_city: Maximum results per city (default: 20)
         max_results_per_query: Maximum results per search query (default: 10)
         headless: Run browser in headless mode (default: False)
+        cities: List of cities to scrape (None = all cities)
     """
     print("=" * 70)
     print("BETTING SITES SCRAPER FOR INDIA")
@@ -81,6 +134,9 @@ def scrape_betting_india(max_results_per_city=20, max_results_per_query=10, head
     print("   Ensure compliance with local laws before using this data.\n")
     print("=" * 70)
     
+    # Use provided cities or all cities
+    cities_to_scrape = cities if cities else INDIAN_CITIES
+    
     # Create scraper instance
     scraper = GoogleMapsScraper(headless=headless, max_retries=3)
     
@@ -88,7 +144,7 @@ def scrape_betting_india(max_results_per_city=20, max_results_per_query=10, head
     all_businesses = []
     
     try:
-        for city_idx, city in enumerate(INDIAN_CITIES, 1):
+        for city_idx, city in enumerate(cities_to_scrape, 1):
             print(f"\n{'='*70}")
             print(f"Processing City {city_idx}/{len(INDIAN_CITIES)}: {city}")
             print(f"{'='*70}")
@@ -136,7 +192,7 @@ def scrape_betting_india(max_results_per_city=20, max_results_per_query=10, head
             all_businesses.extend(unique_city_businesses)
             
             # Delay between cities
-            if city_idx < len(INDIAN_CITIES):
+            if city_idx < len(cities_to_scrape):
                 print(f"\n  Waiting 5 seconds before next city...")
                 time.sleep(5)
         
@@ -215,8 +271,19 @@ def main():
     headless_input = input("Run in headless mode? (y/n, default: n): ").strip().lower()
     headless = headless_input == 'y'
     
-    print(f"\nThis will scrape {len(INDIAN_CITIES)} cities with {len(BETTING_QUERIES)} queries each.")
-    print(f"Estimated time: ~{len(INDIAN_CITIES) * len(BETTING_QUERIES) * 30 / 60:.1f} minutes")
+    # City selection
+    print("\n" + "=" * 70)
+    print("CITY SELECTION")
+    print("=" * 70)
+    selected_cities = select_cities(INDIAN_CITIES)
+    
+    print(f"\nSelected {len(selected_cities)} cities:")
+    for city in selected_cities:
+        print(f"  - {city}")
+    
+    print(f"\nThis will scrape {len(selected_cities)} cities with {len(BETTING_QUERIES)} queries each.")
+    estimated_minutes = len(selected_cities) * len(BETTING_QUERIES) * 30 / 60
+    print(f"Estimated time: ~{estimated_minutes:.1f} minutes")
     confirm = input("\nContinue? (y/n): ").strip().lower()
     
     if confirm != 'y':
@@ -227,7 +294,8 @@ def main():
     scraper = scrape_betting_india(
         max_results_per_city=max_per_city,
         max_results_per_query=max_per_query,
-        headless=headless
+        headless=headless,
+        cities=selected_cities
     )
     
     if not scraper.businesses:
